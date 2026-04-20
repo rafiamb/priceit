@@ -1,21 +1,25 @@
-# PriceIt 
+# PriceIt
 ### Airbnb Pricing Intelligence for Chicago Hosts
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 ![Scikit-Learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikit-learn&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 
-Airbnb hosts often struggle to determine the optimal nightly price for their listing. Price too high and you lose bookings. Price too low and you leave money on the table. PriceIt predicts a competitive nightly rate for Airbnb properties based on location, amenities, and property features, helping hosts maximize revenue and stay competitive.
+Airbnb hosts often price blindly. PriceIt predicts a competitive nightly rate based on location, property features, and amenities — helping Chicago hosts maximize revenue without leaving money on the table.
 
-Built as a portfolio project to demonstrate end-to-end data science skills, from web scraping and feature engineering to model training and deployment.
+🔗 **Live Demo: [priceit.onrender.com](https://priceit.onrender.com)** *(first load may take 30-60 seconds to wake up on Render's free tier)*
 
 ---
 
-## Demo
+## Project Background
 
-🔗 **Live Demo: [https://priceit.onrender.com](https://priceit.onrender.com)**
+Pricing an Airbnb listing is a common but underserved problem. Hosts who price too high lose bookings; those who price too low sacrifice revenue. Existing tools either require expensive subscriptions or offer little transparency into how prices are derived.
 
-> Note: Hosted on Render free tier — first load may take 30-60 seconds to wake up.
+PriceIt is built specifically for new hosts — those setting up a listing for the first time who have no review history, booking data, or superhost status to rely on. The model is trained on 7,740 Chicago listings scraped from Inside Airbnb and predicts a competitive nightly rate based only on information a host would know before publishing their listing.
+
+The data cleaning, EDA, feature engineering, and model training are documented in the notebook [here](notebooks/priceit.ipynb).
+
+<img src="priceit.png" width="800">
 
 ---
 
@@ -30,11 +34,11 @@ Trained on **7,740 Chicago Airbnb listings** scraped from Inside Airbnb. Listing
 | Median Absolute Error | $24.18 |
 | Mean Absolute Error | $39.92 |
 
-> The model predicts nightly rates within **$24 of market price** for a typical Chicago listing.
+The model predicts nightly rates within **$24 of market price** for a typical Chicago listing.
 
-### Why Median Absolute Error?
+**Why Median Absolute Error?**
 
-Mean Absolute Error ($39.92) and RMSE ($62.27) are both inflated by luxury outliers in the dataset, specifically listings priced at $500–$528/night where even a good prediction can be off by a large dollar amount. Median Absolute Error ($24.18) is the most honest metric for this use case because it reflects what a typical host at the median price of $152/night would actually experience. MAPE (25.3%) provides additional context as a percentage-based metric that is scale-independent.
+Mean Absolute Error ($39.92) and RMSE ($62.27) are both inflated by luxury outliers in the dataset — listings priced at $500-$528/night where even a good prediction can be off by a large dollar amount. Median Absolute Error ($24.18) is the most honest metric for this use case because it reflects what a typical host at the median price of $152/night would actually experience. MAPE (25.3%) provides additional context as a percentage-based, scale-independent measure.
 
 ---
 
@@ -42,10 +46,9 @@ Mean Absolute Error ($39.92) and RMSE ($62.27) are both inflated by luxury outli
 
 - Predicts nightly Airbnb price based on property details and amenities
 - Displays a competitive price range based on model error
-- Covers 75 Chicago neighborhoods
-- Supports 10 property types
+- Covers 75 Chicago neighborhoods and 10 property types
 - 11 amenity flags including pool, hot tub, WiFi, gym, and more
-- Clean, responsive UI built for non-technical hosts
+- Designed for new hosts with no prior review history
 
 ---
 
@@ -58,6 +61,47 @@ Mean Absolute Error ($39.92) and RMSE ($62.27) are both inflated by luxury outli
 | Frontend | HTML / CSS / JavaScript |
 | Data | Inside Airbnb (web scraped) |
 | Deployment | Render |
+
+---
+
+## Data
+
+### Source
+Data was sourced from [Inside Airbnb](https://insideairbnb.com), a publicly available dataset of Airbnb listings scraped from the platform. The Chicago dataset was scraped on **September 22, 2025** and originally contained **8,660 listings**.
+
+### Cleaning
+The raw dataset had significant data quality issues due to scraping errors that produced faulty or missing values.
+
+- **Missing prices:** 835 listings dropped, leaving 7,825
+- **Missing bathrooms:** recovered by parsing the `bathrooms_text` column (e.g. "1 bath", "Shared half-bath"); 13 unrecoverable listings dropped
+- **Missing bedrooms:** 6 listings dropped
+- **Faulty bed counts:** `beds` excluded from modeling entirely due to widespread scraping errors returning 0
+- **Outliers:** listings above $528/night (95th percentile) excluded; final training set: **7,740 listings**
+- **Price transformation:** log-transformed to normalize the right-skewed distribution and improve model performance
+
+### Feature Engineering
+
+Features were deliberately chosen based on what a brand new host would know before publishing their listing. Review scores, number of reviews, and superhost status were excluded because a new host has none of that data yet.
+
+**Location**
+- `neighbourhood_cleansed` — one-hot encoded across 75 Chicago neighborhoods
+- Latitude and longitude tested but excluded (correlation ~0.13-0.14); neighborhood had stronger signal
+
+**Property**
+- `property_type` — one-hot encoded across top 10 types; stronger signal than `room_type`
+- `instant_bookable` — binary encoded
+- `minimum_nights` — captures short-stay vs long-stay positioning
+
+**Size and comfort**
+- `bedrooms`, `bathrooms`, `accommodates`
+- `beds` excluded — highly correlated with bedrooms (>0.8) and unreliable due to scraping errors
+- `bathrooms_per_guest` — engineered ratio to capture comfort relative to capacity
+- `guests_per_bedroom` — captures how cramped a listing feels
+- `guests_per_night` — `accommodates / minimum_nights`, captures per-person value for longer stays
+
+**Amenities**
+- `amenities_count` — total count (0.35 correlation with log price); proxy for overall listing quality
+- 11 high-impact amenities individually encoded: pool, hot tub, A/C, washer, dryer, gym, balcony, kitchen, WiFi, lake access, city view
 
 ---
 
@@ -80,11 +124,11 @@ PriceIt/
 
 ---
 
-## How to Run Locally
+## Running Locally
 
 **1. Clone the repo**
 ```bash
-git clone https://github.com/YOUR_USERNAME/PriceIt.git
+git clone https://github.com/rafiamb/PriceIt.git
 cd PriceIt
 ```
 
@@ -109,7 +153,7 @@ uvicorn main:app --reload
 
 ## Future Improvements
 
-- Scrape and add data for additional cities beyond Chicago
+- Extend coverage to additional cities beyond Chicago
 - Add seasonality features to account for peak travel periods
 - Include review score features for established hosts
 - Add a map visualization showing comparable listings in the area
@@ -117,63 +161,5 @@ uvicorn main:app --reload
 
 ---
 
-## Data
-
-### Source
-Data was sourced from [Inside Airbnb](https://insideairbnb.com), a publicly available dataset of Airbnb listings scraped from the platform. The Chicago dataset was scraped on **September 22, 2025** and originally contained **8,660 listings**.
-
-### Cleaning
-The raw dataset had significant data quality issues — not because values were missing on Airbnb itself, but due to scraping errors that produced faulty or missing values.
-
-**Handling missing prices:**
-- 835 listings had missing price values and were dropped, leaving **7,825 listings**
-
-**Handling missing bathrooms:**
-- 785 listings were missing numeric bathroom values
-- These were recovered by parsing the `bathrooms_text` column (e.g. "1 bath", "Shared half-bath") and converting strings to numbers
-- 13 listings where bathroom text was also missing were dropped
-
-**Handling missing bedrooms:**
-- 6 listings had missing bedroom values and were dropped as they were a negligible portion of the data
-
-**Handling faulty scraping:**
-- Many listings incorrectly showed 0 beds due to scraping errors — `beds` was excluded from modeling entirely (see Feature Engineering)
-
-**Handling outliers:**
-- Listings above **$528/night** (95th percentile) were excluded — luxury properties created a right skew and produced poor predictions for typical listings, which are the target users of this tool
-- Final training set: **7,740 listings**
-
-**Price transformation:**
-- Price was log-transformed to produce a more normal distribution, which improves model performance on skewed targets
-
----
-
-### Feature Engineering
-Features were deliberately chosen based on what a **brand new host** would know before publishing their listing — review scores, number of reviews, and superhost status were excluded because a new host has none of that data yet.
-
-**Location:**
-- `neighbourhood_cleansed` — one-hot encoded across 75 Chicago neighborhoods to capture price differences between wealthier and less wealthy areas
-- Latitude and longitude were tested but had low correlation with price (~0.13–0.14) so were excluded in favor of neighborhood
-
-**Property:**
-- `property_type` — one-hot encoded across top 10 types (rare types grouped into "Other"). Used instead of `room_type` because room type was too broad — property type had stronger signal including some types with a negative correlation with log price
-- `instant_bookable` — binary encoded, affects booking conversion and competitiveness
-- `minimum_nights` — captures listing positioning (short-stay vs long-stay)
-
-**Size and comfort:**
-- `bedrooms`, `bathrooms`, `accommodates` — core size features
-- `beds` was excluded despite being available — it was highly correlated with bedrooms (>0.8) and had too many missing values due to scraping errors
-- `bathrooms_per_guest` — engineered ratio to capture bathroom comfort relative to capacity
-- `guests_per_bedroom` — engineered ratio to capture how cramped a listing feels
-- `guests_per_night` — `accommodates / minimum_nights`, captures that some seemingly expensive listings are actually cheap per person for longer stays
-
-**Amenities:**
-- `amenities_count` — total amenity count had a 0.35 correlation with log price, used as a proxy for overall listing quality
-- 11 high-impact amenities individually one-hot encoded: pool, hot tub, A/C, washer, dryer, gym, balcony, kitchen, WiFi, lake access, city view
-
-> Excluding review-based features was a deliberate product decision — this tool is designed for hosts setting up a new listing who have no review history yet.
-
----
-
 ## License
-This project is licensed under the MIT License.
+MIT License
